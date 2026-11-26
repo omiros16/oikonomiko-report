@@ -50,6 +50,9 @@ exactly once), then `node scripts/through.js OLD NEW` (must print two empty list
 - There is no Windows here to run it: `python3 -I tests/ps_check.py helper/*.ps1` checks that PowerShell can read
   it; the rest is careful review. Tell the user so, ask them to install it on one PC first and keep the previous
   ZIP as a fallback. Mirror every rule of the helper in `tests/mock_helper.py`.
+- Not only the browser talks to the helper: `install.ps1` asks the running helper its version over plain TCP
+  (`Helper-Version`). A new rule of the helper must be checked against that request too
+  (`tests/install_probe_test.py`); V24 was first delivered with a Host header the new rule refused.
 
 ## Testing
 

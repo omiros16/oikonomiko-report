@@ -114,6 +114,10 @@ def handle_db(path, data, raw):
         os.makedirs(root_dir(), exist_ok=True)
         release(); save()
         return 200, {'ok': True, 'root': root, 'lockOk': True, 'pc': 'PC-' + str(PORT)}
+    if path == '/db/unlock':  # as the helper: before the check of the SERVER folder
+        if DBLOCK['fd'] is not None and str(data.get('lockId', '')) == DBLOCK['id']:
+            release()
+        return 200, {'ok': True}
     if not S['dbRoot']:
         return fail(400, 'Δεν έχει οριστεί ο φάκελος της κοινής βάσης σε αυτόν τον υπολογιστή.', 'root')
     if os.path.exists(os.path.join(WORK, 'FAIL_DB')) or not os.path.isdir(root_dir()):
@@ -150,10 +154,6 @@ def handle_db(path, data, raw):
             return fail(409, 'Άλλος υπολογιστής αποθηκεύει στην κοινή βάση.', 'busy')
         DBLOCK.update(fd=fd, id=secrets.token_hex(12), t=time.time())
         return 200, {'ok': True, 'lockId': DBLOCK['id'], 'size': log_size()}
-    if path == '/db/unlock':
-        if DBLOCK['fd'] is not None and str(data.get('lockId', '')) == DBLOCK['id']:
-            release()
-        return 200, {'ok': True}
     if path == '/db/commit':
         nl = raw.index(b'\n')
         h = json.loads(raw[:nl].decode('utf-8'))
@@ -346,7 +346,7 @@ class H(http.server.BaseHTTPRequestHandler):
         else:
             body, ctype = json.dumps(res, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8'
         with open(os.path.join(WORK, 'requests.log'), 'a') as f:
-            f.write(f'{self.command} {self.path} {code} origin={self.headers.get("Origin", "")} site={self.headers.get("Sec-Fetch-Site", "")}\n')
+            f.write(f'{time.strftime("%H:%M:%S")}.{int(time.time() * 1000) % 1000:03d} {self.command} {self.path} {code} origin={self.headers.get("Origin", "")} site={self.headers.get("Sec-Fetch-Site", "")}\n')
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('X-Content-Type-Options', 'nosniff')

@@ -10,6 +10,8 @@ bash tests/run_all.sh
 | Test | What it checks |
 |---|---|
 | `ps_check.py` | the helper scripts can be read by PowerShell (strings, here-strings, brackets); it cannot run them |
+| `install_probe_test.py` | the request «Εγκατάσταση.cmd» sends to ask the running helper its version (taken from `install.ps1` as it is) gets the version |
+| `db_unlock_test.py` | when the SERVER stops answering in the middle of a save, the lock of the shared database is let go all the same (else every next save of the PC waited) |
 | `mail_fill_test.js` | the email of a client: templates plain and formatted, pasted Word/Gmail text, pictures inside (cid), no scripts |
 | `pdf_test.js` | the report PDF is the same, byte for byte, as in `pdf_hashes.json` (recorded from V23), one page each |
 | `security_test.js` | the helper answers only the application it opens (not HTML files, not other pages); V24 as a file only says where it opens |

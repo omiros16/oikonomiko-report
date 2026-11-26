@@ -17,14 +17,15 @@ function Stop-Helpers {
             ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName Terminate | Out-Null }
     } catch {}
 }
-# the version of the helper that answers on 127.0.0.1:47321 ('' = none); plain TCP, so no proxy setting can interfere
+# the version of the helper that answers on 127.0.0.1:47321 ('' = none); plain TCP, so no proxy setting can interfere.
+# Host with the port, as a browser sends it: the helper 9 refuses any other Host (tests/install_probe_test.py)
 function Helper-Version {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
         $c.Connect('127.0.0.1', 47321)
         $st = $c.GetStream()
         $st.ReadTimeout = 3000
-        $q = [Text.Encoding]::ASCII.GetBytes("GET /status HTTP/1.1`r`nHost: 127.0.0.1`r`nConnection: close`r`n`r`n")
+        $q = [Text.Encoding]::ASCII.GetBytes("GET /status HTTP/1.1`r`nHost: 127.0.0.1:47321`r`nConnection: close`r`n`r`n")
         $st.Write($q, 0, $q.Length)
         $ms = New-Object IO.MemoryStream
         $buf = New-Object byte[] 4096

@@ -871,6 +871,12 @@ function Handle-Db($req, $data) {
         Log "shared database folder: $root (lock test: $lockOk)"
         return Reply 200 @{ ok = $true; root = $root; lockOk = $lockOk; pc = $env:COMPUTERNAME }
     }
+    # letting go of the lock needs nothing from the SERVER: when it stops answering in the middle of a save, the lock
+    # must not stay here and make every next save of this PC wait
+    if ($path -eq '/db/unlock') {
+        if ($script:Lock -and ([string]$data.lockId) -eq $script:Lock.id) { Release-Lock }
+        return Reply 200 @{ ok = $true }
+    }
     $e = Check-Root
     if ($e) { return $e }
     if ($path -eq '/db/tail') {
@@ -922,10 +928,6 @@ function Handle-Db($req, $data) {
         $script:Lock = @{ fs = $fs; id = (New-Token); t = [DateTime]::UtcNow }
         try { $size = Log-Size } catch { Release-Lock; throw }
         return Reply 200 @{ ok = $true; lockId = $script:Lock.id; size = $size }
-    }
-    if ($path -eq '/db/unlock') {
-        if ($script:Lock -and ([string]$data.lockId) -eq $script:Lock.id) { Release-Lock }
-        return Reply 200 @{ ok = $true }
     }
     if ($path -eq '/db/commit') {
         # body: one JSON line {lock, expect, files:[{p, n}], append}, then the bytes of each file, then the log line
