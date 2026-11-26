@@ -7,6 +7,8 @@ and log as on the SERVER.
 usage: python3 -I tests/mock_helper.py <work dir> <port> <app dir> [<server dir>]
   <work>/code.txt       the pairing code of the Windows popup
   <work>/FAIL_DB        while it exists, the shared database folder «is not reachable» (503), as a SERVER that is off
+  <work>/FAIL_DB_AT_LOCK  the next time a save takes the lock, it becomes FAIL_DB: the SERVER stops answering in the
+                        middle of that save
 env MOCK_VERSION        the version it says it is (default 9); MOCK_TOKEN a token already paired;
     MOCK_DBROOT         a shared database folder already set (as a PC that used it before)
 """
@@ -153,6 +155,8 @@ def handle_db(path, data, raw):
             os.close(fd)
             return fail(409, 'Άλλος υπολογιστής αποθηκεύει στην κοινή βάση.', 'busy')
         DBLOCK.update(fd=fd, id=secrets.token_hex(12), t=time.time())
+        if os.path.exists(os.path.join(WORK, 'FAIL_DB_AT_LOCK')):
+            os.replace(os.path.join(WORK, 'FAIL_DB_AT_LOCK'), os.path.join(WORK, 'FAIL_DB'))
         return 200, {'ok': True, 'lockId': DBLOCK['id'], 'size': log_size()}
     if path == '/db/commit':
         nl = raw.index(b'\n')

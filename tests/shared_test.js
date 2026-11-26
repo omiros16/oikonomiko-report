@@ -38,16 +38,17 @@ const latestMail = () => {
   await B.getByRole('tab', { name: /Βάση δεδομένων/ }).click();
   const seen = await L.until(async () => (await B.locator('.client-picker select option').allInnerTexts()).some(t => t.includes('900000001')), 40000);
   L.check('B sees the client uploaded on A', !!seen);
-  // 4) a client email typed while the SERVER does not answer (it stopped with the window open): kept, written later
+  // 4) a client email typed while the SERVER stops answering, in the middle of its save: kept, written later, and the
+  //    lock of the shared database is not kept by the helper (else the next saves of this PC wait)
   await A.getByRole('tab', { name: 'Αναφορά', exact: true }).click();
   await A.locator('label.confirm button[role=checkbox]').click(); await A.locator('button.generate-button').click(); await A.waitForSelector('#final-report');
   await A.getByRole('button', { name: 'Αποστολή email' }).click(); await A.locator('.mail-dialog .mail-attach').waitFor({ timeout: 30000 });
-  fs.writeFileSync(path.join(hA.work, 'FAIL_DB'), '');  // the SERVER stops answering while the window is open
+  fs.writeFileSync(path.join(hA.work, 'FAIL_DB_AT_LOCK'), '');  // the SERVER stops answering when the save has the lock
   await A.getByLabel('Προς').fill('alfa-logistirio@example.com'); await A.getByLabel('Θέμα').click(); await A.waitForTimeout(3000);
   const pend = await A.evaluate(() => localStorage.getItem('oikonomiko-report-mail-pending-v1') || '');
-  L.check('SERVER off: the email waits in this browser', /alfa-logistirio@example\.com/.test(pend) && /900000001/.test(pend), pend.slice(0, 120));
+  L.check('SERVER off in the middle of the save: the email waits in this browser', fs.existsSync(path.join(hA.work, 'FAIL_DB')) && /alfa-logistirio@example\.com/.test(pend) && /900000001/.test(pend), pend.slice(0, 120));
   await A.getByRole('button', { name: 'Ακύρωση' }).click();
-  fs.unlinkSync(path.join(hA.work, 'FAIL_DB'));
+  fs.rmSync(path.join(hA.work, 'FAIL_DB'), { force: true }); fs.rmSync(path.join(hA.work, 'FAIL_DB_AT_LOCK'), { force: true });
   await A.reload(); await A.waitForSelector('main.simple-app');
   const wrote = await L.until(async () => latestMail()?.recipients?.['900000001']?.to === 'alfa-logistirio@example.com', 30000);
   L.check('SERVER back: the email is written to the shared database', !!wrote);

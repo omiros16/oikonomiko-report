@@ -15,7 +15,7 @@ bash tests/run_all.sh
 | `mail_fill_test.js` | the email of a client: templates plain and formatted, pasted Word/Gmail text, pictures inside (cid), no scripts |
 | `pdf_test.js` | the report PDF is the same, byte for byte, as in `pdf_hashes.json` (recorded from V23), one page each |
 | `security_test.js` | the helper answers only the application it opens (not HTML files, not other pages); V24 as a file only says where it opens |
-| `shared_test.js` | two PCs: first connection with the popup code, files and templates shared, an email with the logo, a client email kept while the SERVER is off, a script put in a template by hand runs nothing |
+| `shared_test.js` | two PCs: first connection with the popup code, files and templates shared, an email with the logo, a client email kept when the SERVER stops answering in the middle of its save (and the lock let go), a script put in a template by hand runs nothing |
 | `batch_mail_test.js` | «Μαζικές αναφορές» → emails through the queue, each with its own PDF; drafts |
 
 `mock_helper.py` stands in for `helper/OikonomikoHelper.ps1` (version 9) with the same API and rules: the application is
