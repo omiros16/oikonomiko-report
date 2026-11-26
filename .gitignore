@@ -1,0 +1,23 @@
+# Client data never goes in this repository (reports, accounting files, contacts, backups, email settings)
+*.pdf
+*.xls
+*.xlsx
+*.xlsm
+*.csv
+*.vcf
+*.eml
+oikonomiko-backup*.json
+*backup*.zip
+email-settings*.json
+email-sent*.jsonl
+helper.log
+
+# built files: the helper ZIP is made with scripts/pack_helper.py
+*.zip
+
+# local work
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
