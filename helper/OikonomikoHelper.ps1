@@ -1,10 +1,12 @@
-# Οικονομικό Report - βοηθός (email και κοινή βάση)
-# Τρέχει κρυφά σε κάθε υπολογιστή του γραφείου και ξεκινά μόνος του με τα Windows. Κάνει δύο δουλειές:
-#  1. στέλνει τις αναφορές από το Gmail του γραφείου,
-#  2. διαβάζει και γράφει την κοινή βάση στον φάκελο του SERVER (ο browser δεν ανοίγει φακέλους δικτύου).
-# Δέχεται συνδέσεις μόνο από αυτόν τον υπολογιστή (127.0.0.1) και μόνο από την εφαρμογή που συνδέθηκε
-# με τον κωδικό σύνδεσης. Ο κωδικός του Gmail φυλάγεται κρυπτογραφημένος από τα Windows (DPAPI) και
-# ανοίγει μόνο από τον ίδιο χρήστη σε αυτόν τον υπολογιστή. Windows PowerShell 5.1 (Windows 10/11).
+# Οικονομικό Report - βοηθός (εφαρμογή, email και κοινή βάση)
+# Τρέχει κρυφά σε κάθε υπολογιστή του γραφείου και ξεκινά μόνος του με τα Windows. Κάνει τρεις δουλειές:
+#  1. ανοίγει την εφαρμογή στη διεύθυνση http://127.0.0.1:47321/ (από τον φάκελο όπου έτρεξε η εγκατάσταση),
+#  2. στέλνει τις αναφορές από το Gmail του γραφείου,
+#  3. διαβάζει και γράφει την κοινή βάση στον φάκελο του SERVER (ο browser δεν ανοίγει φακέλους δικτύου).
+# Δέχεται συνδέσεις μόνο από αυτόν τον υπολογιστή (127.0.0.1) και μόνο από την εφαρμογή που ανοίγει ο ίδιος
+# και συνδέθηκε με τον κωδικό σύνδεσης: όχι από αρχεία HTML που ανοίγουν στον browser, όχι από ιστοσελίδες.
+# Ο κωδικός του Gmail φυλάγεται κρυπτογραφημένος από τα Windows (DPAPI) και ανοίγει μόνο από τον ίδιο χρήστη
+# σε αυτόν τον υπολογιστή. Windows PowerShell 5.1 (Windows 10/11).
 # Σφάλματα γράφονται στο %APPDATA%\OikonomikoReport\helper.log
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +15,7 @@ Remove-TypeData System.Array -ErrorAction SilentlyContinue
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $Port = 47321
-$Version = '8'
+$Version = '9'
 $SmtpHost = 'smtp.gmail.com'
 $SmtpPort = 587
 $Dir = Join-Path $env:APPDATA 'OikonomikoReport'
@@ -798,6 +800,48 @@ function Handle-Queue($req, $data) {
     return Fail 404 'Άγνωστο αίτημα.'
 }
 
+# ---------------------------------------------------------------- the application, opened from here (version 9)
+# Opened as a file, the application shared the storage of every HTML file opened in the browser: any such file
+# could read the token and use this helper. Now the helper gives the application at http://127.0.0.1:47321/ and
+# answers only that page. The application is read from the folder where «Εγκατάσταση.cmd» ran (app-folder.txt):
+# the newest «Oikonomiko_Report V<n>.html» there, so a new version in that folder on the SERVER is seen by every
+# PC. A copy is kept here for the times the SERVER is not reachable.
+$AppDir = ''
+try { $AppDir = ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'app-folder.txt'), $Utf8)).Trim() } catch {}
+$AppCache = Join-Path $Dir 'app.html'
+$Hosts = @("127.0.0.1:$Port", "localhost:$Port")
+$Origins = @("http://127.0.0.1:$Port", "http://localhost:$Port")
+function Find-App {
+    if (-not $AppDir) { return $null }
+    $best = $null
+    $bv = -1
+    try {
+        foreach ($f in @([IO.Directory]::GetFiles($AppDir, 'Oikonomiko_Report*.html'))) {
+            $v = 0
+            if ([IO.Path]::GetFileName($f) -match 'V(\d+)') { $v = [int]$Matches[1] }
+            if ($v -gt $bv) { $bv = $v; $best = $f }
+        }
+    } catch { Log "app folder: $($_.Exception.Message)" }
+    return $best
+}
+function App-Page {
+    $f = Find-App
+    $b = $null
+    if ($f) {
+        try {
+            $b = [IO.File]::ReadAllBytes($f)
+            try { [IO.File]::WriteAllBytes($AppCache + '.tmp', $b); Move-Item -Force -LiteralPath ($AppCache + '.tmp') -Destination $AppCache } catch {}
+        } catch { Log "app: $($_.Exception.Message)"; $b = $null }
+    }
+    if ($null -eq $b -and [IO.File]::Exists($AppCache)) { $b = [IO.File]::ReadAllBytes($AppCache) }
+    if ($null -ne $b) { return @{ code = 200; raw = $b; type = 'text/html; charset=utf-8'; page = $true } }
+    $where = [Net.WebUtility]::HtmlEncode($(if ($AppDir) { $AppDir } else { '(δεν έχει οριστεί)' }))
+    $t = '<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>Οικονομικό Report</title></head><body style="font:16px Arial,sans-serif;margin:40px;color:#22303e">' +
+        '<h2>Δεν βρέθηκε η εφαρμογή</h2><p>Ο βοηθός ψάχνει το αρχείο «Oikonomiko_Report V….html» στον φάκελο:</p><p><b>' + $where + '</b></p>' +
+        '<p>Έλεγξε ότι ο υπολογιστής βλέπει τον SERVER, ή τρέξε την «Εγκατάσταση.cmd» από τον φάκελο όπου βρίσκεται η εφαρμογή.</p></body></html>'
+    return @{ code = 404; raw = $Utf8.GetBytes($t); type = 'text/html; charset=utf-8'; page = $true }
+}
+
 function Reply([int]$code, $obj) { return @{ code = $code; body = $obj } }
 function Raw([byte[]]$bytes) { return @{ code = 200; raw = $bytes } }
 function Fail([int]$code, [string]$text, [string]$kind = 'error') { return @{ code = $code; body = @{ ok = $false; code = $kind; error = $text } } }
@@ -912,9 +956,17 @@ function Handle-Db($req, $data) {
 }
 
 function Handle($req) {
-    if ($req.method -eq 'OPTIONS') { return Reply 204 $null }
-    $origin = $req.headers['origin']
-    if ($origin -and $origin -ne 'null') { return Fail 403 'Ο βοηθός δέχεται αιτήματα μόνο από την εφαρμογή.' }
+    # only by the names of this PC: a web page whose name points to 127.0.0.1 is refused
+    if ($Hosts -notcontains ([string]$req.headers['host'])) { return Fail 403 'Ο βοηθός δέχεται αιτήματα μόνο από την εφαρμογή.' 'origin' }
+    if ($req.method -eq 'GET' -and ($req.path -eq '/' -or $req.path -eq '/index.html')) { return App-Page }
+    if ($req.path -eq '/favicon.ico') { return Fail 404 'Άγνωστο αίτημα.' }
+    # everything else only from the application opened here: not from an HTML file opened in the browser (its
+    # Origin is "null"), not from another page; the browser says it in Origin and Sec-Fetch-Site
+    $origin = [string]$req.headers['origin']
+    $site = [string]$req.headers['sec-fetch-site']
+    if (($origin -and $Origins -notcontains $origin) -or ($site -and $site -ne 'same-origin')) {
+        return Fail 403 'Ο βοηθός δέχεται αιτήματα μόνο από την εφαρμογή, όπως ανοίγει από τη συντόμευση «Οικονομικό Report» (http://127.0.0.1:47321).' 'origin'
+    }
     $authed = ($S.token -ne '' -and $req.headers['x-token'] -eq $S.token)
     $data = $null
     if ($req.bytes.Length -gt 0 -and ([string]$req.headers['content-type']) -match 'json') {
@@ -1009,38 +1061,6 @@ function Handle($req) {
         Save-Settings $S
         return Reply 200 @{ ok = $true }
     }
-    if ($path -eq '/send' -and $req.method -eq 'POST') {
-        if (-not ($S.email -and $S.passwordEnc)) { return Fail 400 'Δεν έχει οριστεί το email του γραφείου.' }
-        $to = @(@($data.to) | Where-Object { $_ })
-        $cc = @(@($data.cc) | Where-Object { $_ })
-        if ($to.Count -eq 0) { return Fail 400 'Λείπει ο παραλήπτης.' }
-        if ($script:Cur) { return Fail 409 'Η ουρά email στέλνει αυτή τη στιγμή. Ξαναδοκίμασε σε λίγο.' 'busy' }
-        try {
-            $pw = (New-Object System.Management.Automation.PSCredential('x', (ConvertTo-SecureString $S.passwordEnc))).GetNetworkCredential().Password
-        } catch { return Fail 400 'Ο αποθηκευμένος κωδικός δεν ανοίγει σε αυτόν τον χρήστη των Windows. Πάτησε «Email» → «Αλλαγή λογαριασμού» και όρισέ τον ξανά.' }
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        for ($try = 0; $true; $try++) {
-            $again = [bool]$script:Smtp
-            try {
-                Send-Mail (Get-Smtp $S.email $pw) $S.email $S.name $to $cc ([string]$data.subject) ([string]$data.body) @($data.attachments) ([string]$data.html) @($data.images)
-                break
-            } catch {
-                $err = $_.Exception
-                Drop-Smtp
-                # the kept connection had been closed by Gmail: once more with a new one (only for a connection
-                # failure, never when Gmail answered with an error, so an email cannot leave twice)
-                if ($try -eq 0 -and $again -and (Is-Transport $err)) { Log "kept connection closed, new one: $($err.Message)"; continue }
-                Log "send failed: $($err.Message)"
-                return Fail 502 (Explain-SmtpError $err)
-            }
-        }
-        $script:Smtp.t = [DateTime]::UtcNow
-        $script:Smtp.n++
-        Log ("sent in {0} ms ({1} connection)" -f $sw.ElapsedMilliseconds, $(if ($again) { 'same' } else { 'new' }))
-        $at = (Get-Date).ToString('o')
-        [void]$PendingSent.Add(@{ at = $at; taxId = [string]$data.meta.taxId; client = [string]$data.meta.client; dates = [string]$data.meta.dates; to = ($to -join ', ') })
-        return Reply 200 @{ ok = $true; sentAt = $at }
-    }
     if ($path -eq '/forget' -and $req.method -eq 'POST') {
         if ($script:Cur) { return Fail 409 'Ένα email της ουράς στέλνεται αυτή τη στιγμή. Ξαναδοκίμασε σε λίγα δευτερόλεπτα.' }
         Drop-Smtp
@@ -1100,13 +1120,13 @@ function Send-Response($stream, [int]$code, $res) {
     $bytes = New-Object byte[] 0
     if ($null -ne $res.raw) { $bytes = [byte[]]$res.raw; $type = 'application/octet-stream' }
     elseif ($null -ne $res.body) { $bytes = $Utf8.GetBytes((ConvertTo-Json -InputObject $res.body -Depth 8 -Compress)) }
+    if ($res.type) { $type = $res.type }
+    # no CORS headers: the application is the same page as the helper; the page itself cannot go in a frame
+    $page = ''
+    if ($res.page) { $page = "X-Frame-Options: DENY`r`nContent-Security-Policy: frame-ancestors 'none'`r`n" }
     $head = "HTTP/1.1 $code $($reasons[$code])`r`n" +
-        "Access-Control-Allow-Origin: *`r`n" +
-        "Access-Control-Allow-Headers: content-type, x-token`r`n" +
-        "Access-Control-Allow-Methods: GET, POST, OPTIONS`r`n" +
-        "Access-Control-Allow-Private-Network: true`r`n" +
-        "Access-Control-Max-Age: 600`r`n" +
         "Content-Type: $type`r`n" +
+        "X-Content-Type-Options: nosniff`r`n" + $page +
         "Cache-Control: no-store`r`n" +
         "Content-Length: $($bytes.Length)`r`n" +
         "Connection: close`r`n`r`n"

@@ -1,6 +1,8 @@
 # Οικονομικό Report - εγκατάσταση του βοηθού σε αυτόν τον υπολογιστή (μία φορά).
 # Αντιγράφει τον βοηθό στο %LOCALAPPDATA%\OikonomikoReport, τον βάζει να ξεκινά κρυφά με τα Windows
 # (συντόμευση στον φάκελο «Εκκίνηση» του χρήστη) και τον ξεκινά τώρα. Δεν χρειάζεται δικαιώματα διαχειριστή.
+# Ο βοηθός ανοίγει την εφαρμογή από τον φάκελο απ' όπου τρέχει αυτή η εγκατάσταση (π.χ. ο φάκελος
+# «Οικονομικό Report» στον SERVER) και στην επιφάνεια εργασίας μπαίνει η συντόμευση «Οικονομικό Report».
 # Αν ξανατρέξει (π.χ. με νέα έκδοση), σταματά τον παλιό βοηθό και βάζει τον νέο.
 
 $ErrorActionPreference = 'Stop'
@@ -61,6 +63,10 @@ try {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item -LiteralPath $src -Destination $ps1 -Force
     Unblock-File -LiteralPath $ps1 -ErrorAction SilentlyContinue
+    # the application is opened from this folder: the newest «Oikonomiko_Report V<n>.html» found here
+    $appDir = $PSScriptRoot
+    [IO.File]::WriteAllText((Join-Path $dest 'app-folder.txt'), $appDir, (New-Object System.Text.UTF8Encoding($false)))
+    $apps = @(Get-ChildItem -LiteralPath $appDir -Filter 'Oikonomiko_Report*.html' -File -ErrorAction SilentlyContinue)
 
     $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
@@ -79,16 +85,34 @@ try {
         $v = Wait-Helper 15
     }
     if (-not $v) { throw "Ο βοηθός δεν ξεκίνησε. Δες το αρχείο $env:APPDATA\OikonomikoReport\helper.log." }
-    if ($v -ne '8') { throw "Απαντά άλλη έκδοση του βοηθού ($v). Κάνε επανεκκίνηση του υπολογιστή και τρέξε ξανά την εγκατάσταση." }
+    if ($v -ne '9') { throw "Απαντά άλλη έκδοση του βοηθού ($v). Κάνε επανεκκίνηση του υπολογιστή και τρέξε ξανά την εγκατάσταση." }
     $lnk = Join-Path $startup 'Oikonomiko Report.lnk'
     $s = $ws.CreateShortcut($lnk)
     $s.TargetPath = $target
     $s.Arguments = $targs
     $s.WorkingDirectory = $dest
     $s.WindowStyle = 7
-    $s.Description = 'Οικονομικό Report - βοηθός (email και κοινή βάση)'
+    $s.Description = 'Οικονομικό Report - βοηθός (εφαρμογή, email και κοινή βάση)'
     $s.Save()
-    Say "Ο βοηθός εγκαταστάθηκε και τρέχει.`r`n`r`nΘα ξεκινά μόνος του, χωρίς παράθυρο, κάθε φορά που ανοίγει ο υπολογιστής.`r`n`r`nΆνοιξε τώρα την εφαρμογή Οικονομικό Report στον Chrome και πάτησε «Κοινή βάση» και μετά «Email»." 'Information'
+    # the shortcut of the application on the desktop: in Chrome when it is installed, else in the default browser
+    $url = 'http://127.0.0.1:47321/'
+    $desk = [Environment]::GetFolderPath('Desktop')
+    $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") |
+        Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    $old = Join-Path $desk 'Οικονομικό Report.url'
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+    if ($chrome) {
+        $d = $ws.CreateShortcut((Join-Path $desk 'Οικονομικό Report.lnk'))
+        $d.TargetPath = $chrome
+        $d.Arguments = $url
+        $d.Description = 'Οικονομικό Report'
+        $d.Save()
+    } else {
+        [IO.File]::WriteAllText($old, "[InternetShortcut]`r`nURL=$url`r`n", [Text.Encoding]::ASCII)
+    }
+    $appNote = "Η εφαρμογή ανοίγει από τη συντόμευση «Οικονομικό Report» στην επιφάνεια εργασίας ($url).`r`nΟ βοηθός τη διαβάζει από τον φάκελο:`r`n$appDir"
+    if (-not $apps.Count) { $appNote += "`r`n`r`nΠΡΟΣΟΧΗ: σε αυτόν τον φάκελο δεν υπάρχει ακόμα «Oikonomiko_Report V….html». Βάλε εκεί την εφαρμογή." }
+    Say "Ο βοηθός εγκαταστάθηκε και τρέχει.`r`n`r`nΘα ξεκινά μόνος του, χωρίς παράθυρο, κάθε φορά που ανοίγει ο υπολογιστής.`r`n`r`n$appNote`r`n`r`nΤην πρώτη φορά εμφανίζεται ένα μικρό παράθυρο των Windows με έναν κωδικό σύνδεσης: γράψ' τον στην εφαρμογή." 'Information'
 } catch {
     Say ("Η εγκατάσταση δεν ολοκληρώθηκε:`r`n`r`n" + $_.Exception.Message) 'Error'
     exit 1
