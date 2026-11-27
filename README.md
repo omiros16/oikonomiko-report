@@ -10,9 +10,10 @@
 
 | Φάκελος | Τι είναι |
 |---|---|
-| `app/` | Η εφαρμογή: ένα αρχείο HTML που ανοίγει στον Chrome (π.χ. «Oikonomiko_Report V23.html»). |
+| `app/` | Η εφαρμογή: ένα αρχείο HTML που ανοίγει στον Chrome («Oikonomiko_Report V25.html»). |
 | `helper/` | Ο βοηθός για Windows (έκδοση 8): στέλνει τα email και γράφει στην κοινή βάση. |
-| `scripts/` | Εργαλεία, π.χ. το `pack_helper.py` που φτιάχνει το ZIP του βοηθού. |
+| `scripts/` | Εργαλεία: `pack_helper.py` (το ZIP του βοηθού), `v25_patch.py` (η V25 από τη V23), `through.js` / `dupdecl.js` / `unused.js` (έλεγχοι του κώδικα). |
+| `tests/` | Τεστ με φανταστικούς πελάτες: `bash tests/run_all.sh` (δες `tests/README.md`). |
 | `CHANGELOG.md` | Τι άλλαξε σε κάθε έκδοση. |
 | `CLAUDE.md` | Οδηγίες για όποιον (ή όποιο εργαλείο) αλλάζει την εφαρμογή. |
 

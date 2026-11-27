@@ -13,21 +13,28 @@ is delivered, and the user is told plainly what was not tested.
 - `helper/`: the Windows helper (`OikonomikoHelper.ps1`, `install.ps1`, `uninstall.ps1`, `ΟΔΗΓΙΕΣ.txt`). It listens
   on 127.0.0.1:47321, sends email by Gmail SMTP (System.Net.Mail), puts drafts in Gmail by IMAP, and reads/writes
   the shared database folder on the server.
-- `scripts/pack_helper.py`: builds «Βοηθός Οικονομικό Report.zip» from `helper/`.
+- `scripts/`: `pack_helper.py` builds «Βοηθός Οικονομικό Report.zip» from `helper/`; `v25_patch.py` made V25 from V23
+  (exact replacements, each found once; new names must not exist yet); `through.js` (names used but not declared),
+  `dupdecl.js` (names declared twice: a second function declaration silently replaces the first, as `$mQSet` almost
+  did in V25), `unused.js`.
+- `tests/`: made-up fixtures, a stand-in for the helper 8 (`mock_helper.py`) and Playwright tests, the application opened
+  as a file; `bash tests/run_all.sh` runs them all. See `tests/README.md`.
 
-The earlier build pipeline (edits applied to the original bundle, a mock helper and about 30 Playwright tests) was
-lost with a cloud session; it is not in this repository. A new version starts from the latest HTML in `app/`.
+A new version: a script of exact replacements on the previous HTML, then
+`NODE_PATH=/opt/node-tools/node_modules node scripts/through.js OLD NEW` (two empty lists),
+`NODE_PATH=/opt/node-tools/node_modules node scripts/dupdecl.js OLD NEW` (an empty list) and `bash tests/run_all.sh`.
+V24 (the application opened from the helper, helper 9) was taken back by the office: it is only in the git history.
 
 ## Rules
 
 - **Never commit client data**: no client PDF/Excel/CSV, no `contacts.csv`, no database backups, no
   `email-settings.json`, no screenshots with client names. Test with made-up clients and numbers only.
-- **The report PDF must not change** unless the user asks for it. Check it: generate PDFs from the same inputs with
-  the old and the new version with a fixed clock (Playwright `page.clock.setFixedTime`) and compare them byte for
-  byte. Since V22 the report always fits on one page (automatic «Παρατηρήσεις» are left out first; if it still
-  does not fit, the page is drawn slightly smaller); reports that fit are drawn exactly as before.
-- A new version gets the next number (V24, …) and an entry in `CHANGELOG.md`; the old HTML can be removed from
-  `app/` once the new one is delivered, since git keeps it.
+- **The report PDF must not change** unless the user asks for it: `tests/pdf_test.js` compares every scenario byte for
+  byte with `tests/pdf_hashes.json` (recorded from V23, with a fixed clock). Since V22 the report always fits on one
+  page (automatic «Παρατηρήσεις» are left out first; if it still does not fit, the page is drawn slightly smaller);
+  reports that fit are drawn exactly as before.
+- A new version gets the next number (V26, …) and an entry in `CHANGELOG.md`. V23 stays in `app/` as the reference of
+  `tests/ui_same_test.js`; other old versions can be removed once the new one is delivered, since git keeps them.
 - The shared database is used by several PCs that may run different versions: a new field must be ignored safely
   by the older versions (e.g. a template keeps `body` as plain text next to `html`).
 
@@ -45,7 +52,10 @@ lost with a cloud session; it is not in this repository. A new version starts fr
 ## Testing
 
 - Chromium and Playwright are preinstalled in the cloud container (`require('playwright')`, `chromium.launch()`).
-- Pages are opened from `file://`, as in the office. Set `localStorage` with `page.evaluate` and reload; do not use
-  `addInitScript` for it.
-- For email, test against a stand-in for the helper on 127.0.0.1:47321 that writes `.eml` files, and check the MIME
-  structure: multipart/mixed > alternative (text/plain, related(text/html, images by cid)) > PDF attachment.
+- Pages are opened from `file://`, as in the office (`tests/lib.js`). Set `localStorage` with `page.evaluate` and
+  reload; do not use `addInitScript` for it. The bundle is one closure: its functions cannot be called from a test
+  page, drive the screen instead.
+- For email, check the MIME structure of the `.eml` files of the stand-in (`tests/eml_check.py`): multipart/mixed >
+  alternative (text/plain, related(text/html, images by cid)) > PDF attachment.
+- When the office asks that nothing on the screen changes, `tests/ui_same_test.js` must pass against the old version.
+- A test must fail when the thing it guards breaks: try it once on a build without the fix.
