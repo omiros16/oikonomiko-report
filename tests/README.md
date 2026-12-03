@@ -15,7 +15,9 @@ bash tests/run_all.sh
 | `template_clean_test.js` | a template with a script put in by hand: shown in «Email», nothing runs, the text stays |
 | `shared_test.js` | two PCs on the shared database: connection, files and templates shared, an email with the logo; a client email typed while the SERVER does not answer is written later (window open, or opened again); with two windows the email typed last wins; a script put in a template by hand runs nothing |
 | `batch_mail_test.js` | «Μαζικές αναφορές» → emails through the queue, each with its own PDF; drafts |
-| `ui_same_test.js` | the screens are the same as V23, pixel for pixel (a few pixels of corner smoothing allowed) |
+| `tax_test.js` | «Φορολογητέο αποτέλεσμα»: the loss from last year's whole year in the database, from this year's file, typed (kept, found with «Άνοιγμα»), different amounts stop, a business started in the year (one confirmation); the PDF; without it the PDF of V25 byte for byte; V25 opens the same database; «Μαζικές αναφορές» and their email |
+| `tax_shared_test.js` | two PCs on the shared database: the loss typed and the start confirmed on A are found on B |
+| `ui_same_test.js` | the screens are the same as V23, pixel for pixel (a few pixels of corner smoothing allowed). Not in `run_all.sh` since V26 changes the report screen: run it for a version that must not change the screens |
 
 `mock_helper.py` stands in for `helper/OikonomikoHelper.ps1` (version 8) with the same API and rules: the application is
 opened as a file and calls it at `http://127.0.0.1:47321` (a second PC's browser is sent to another port), emails are

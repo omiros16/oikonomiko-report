@@ -12,6 +12,8 @@ run node tests/pdf_test.js
 run node tests/template_clean_test.js
 run node tests/shared_test.js
 run node tests/batch_mail_test.js
-run node tests/ui_same_test.js
+run node tests/tax_test.js
+run node tests/tax_shared_test.js
+# tests/ui_same_test.js: only for a version that must not change the screens (V25); V26 adds «Φορολογητέο αποτέλεσμα»
 [ $fail = 0 ] && echo "ALL PASSED" || echo "SOME FAILED"
 exit $fail

@@ -14,9 +14,9 @@ is delivered, and the user is told plainly what was not tested.
   on 127.0.0.1:47321, sends email by Gmail SMTP (System.Net.Mail), puts drafts in Gmail by IMAP, and reads/writes
   the shared database folder on the server.
 - `scripts/`: `pack_helper.py` builds «Βοηθός Οικονομικό Report.zip» from `helper/`; `v25_patch.py` made V25 from V23
-  (exact replacements, each found once; new names must not exist yet); `through.js` (names used but not declared),
-  `dupdecl.js` (names declared twice: a second function declaration silently replaces the first, as `$mQSet` almost
-  did in V25), `unused.js`.
+  and `v26_patch.py` V26 from V25 (exact replacements, each found once; new names must not exist yet); `through.js`
+  (names used but not declared), `dupdecl.js` (names declared twice: a second function declaration silently replaces
+  the first, as `$mQSet` almost did in V25), `unused.js`.
 - `tests/`: made-up fixtures, a stand-in for the helper 8 (`mock_helper.py`) and Playwright tests, the application opened
   as a file; `bash tests/run_all.sh` runs them all. See `tests/README.md`.
 
@@ -24,6 +24,12 @@ A new version: a script of exact replacements on the previous HTML, then
 `NODE_PATH=/opt/node-tools/node_modules node scripts/through.js OLD NEW` (two empty lists),
 `NODE_PATH=/opt/node-tools/node_modules node scripts/dupdecl.js OLD NEW` (an empty list) and `bash tests/run_all.sh`.
 V24 (the application opened from the helper, helper 9) was taken back by the office: it is only in the git history.
+
+«Φορολογητέο αποτέλεσμα» (V26, readable code `$tx…`, `$useTax`, `$TaxNote` before `$pvBuild`): the loss of the previous
+year is used only when certain (last year's whole-year record: its taxable result from the parsed lines; this year's
+line «ΖΗΜΙΕΣ ΠΡΟΗΓΟΥΜΕΝΟΥ ΕΤΟΥΣ», where a dash means «not entered», not 0; the amount typed before, kept in the client
+object as `tax: {loss: {year: amount}, start: {year: "from"}}`). Different amounts never pick one. The report model
+`rQ(…, {tax: {loss}})` is shared by the screen, the PDF, «Μαζικές αναφορές» and their emails (`$mClientReport`).
 
 ## Rules
 
@@ -33,8 +39,9 @@ V24 (the application opened from the helper, helper 9) was taken back by the off
   byte with `tests/pdf_hashes.json` (recorded from V23, with a fixed clock). Since V22 the report always fits on one
   page (automatic «Παρατηρήσεις» are left out first; if it still does not fit, the page is drawn slightly smaller);
   reports that fit are drawn exactly as before.
-- A new version gets the next number (V26, …) and an entry in `CHANGELOG.md`. V23 stays in `app/` as the reference of
-  `tests/ui_same_test.js`; other old versions can be removed once the new one is delivered, since git keeps them.
+- A new version gets the next number (V27, …) and an entry in `CHANGELOG.md`. V23 stays in `app/` as the reference of
+  `tests/ui_same_test.js`, V25 as the reference of `tests/tax_test.js` (the PDF without «Φορολογητέο αποτέλεσμα», the
+  database opened by the previous version); other old versions can be removed once the new one is delivered.
 - The shared database is used by several PCs that may run different versions: a new field must be ignored safely
   by the older versions (e.g. a template keeps `body` as plain text next to `html`).
 
