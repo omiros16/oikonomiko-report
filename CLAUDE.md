@@ -58,6 +58,10 @@ object as `tax: {loss: {year: amount}, start: {year: "from"}}`). Different amoun
 
 ## Testing
 
+- Everything here counts as risky work: check as much as you need to. The comparisons with older versions below (PDF,
+  screens, database) are required, even where the user's general rules say not to compare old and new.
+- While working, run only the test for the part you changed. Run `bash tests/run_all.sh` once at the end, and again only
+  if something changed after it.
 - Chromium and Playwright are preinstalled in the cloud container (`require('playwright')`, `chromium.launch()`).
 - Pages are opened from `file://`, as in the office (`tests/lib.js`). Set `localStorage` with `page.evaluate` and
   reload; do not use `addInitScript` for it. The bundle is one closure: its functions cannot be called from a test
