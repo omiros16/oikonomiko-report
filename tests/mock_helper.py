@@ -29,6 +29,7 @@ P = {'code': '', 'fails': 0}
 Q = []  # the outbox queue: {id, kind, status, file, ...}
 DBLOCK = {'fd': None, 'id': '', 't': 0.0}
 MARKS = []
+SENT = []  # the emails sent, as in the settings of the helper
 
 
 def save():
@@ -199,6 +200,7 @@ def worker():
     while True:
         time.sleep(0.2)
         with LOCK:
+            expire()  # as the main loop of the helper
             q = next((x for x in Q if x['status'] == 'queued'), None)
             if q:
                 q['status'] = 'sending'
@@ -225,8 +227,12 @@ def worker():
         with LOCK:
             q['status'], q['sentAt'] = 'sent', datetime.now().astimezone().isoformat()
             if q['kind'] != 'draft':
+                SENT.append({'at': q['sentAt'], 'taxId': q['taxId'], 'client': q['client'], 'dates': q['dates'], 'to': q['to']})
                 MARKS.append({'at': q['sentAt'], 'taxId': q['taxId'], 'client': q['client'], 'dates': q['dates'], 'to': q['to'], 'pc': 'PC-' + str(PORT)})
         os.unlink(q['file'])
+        with LOCK:  # as the helper: the last 100 sent stay in the list, the log of the sent ones keeps them all
+            for x in [x for x in Q if x['status'] == 'sent'][:-100]:
+                Q.remove(x)
 
 
 def handle_queue(path, data, raw):
@@ -299,7 +305,7 @@ def handle(method, path, headers, raw):
                 DBLOCK['t'] = time.time()
             return handle_db(path, data, raw)
         if path == '/settings' and method == 'GET':
-            return 200, {'ok': True, 'email': S['email'], 'name': S['name'], 'templates': S['templates'], 'recipients': S['recipients'], 'sent': []}
+            return 200, {'ok': True, 'email': S['email'], 'name': S['name'], 'templates': S['templates'], 'recipients': S['recipients'], 'sent': SENT[-2000:]}
         if path == '/settings' and method == 'POST':
             if 'templates' in data:
                 S['templates'] = [{**{k: str(t.get(k, '')) for k in ('id', 'name', 'subject', 'body')}, **({'html': str(t['html'])} if t.get('html') else {})} for t in data['templates'] or [] if t]
@@ -318,6 +324,10 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def go(self):
         n = int(self.headers.get('Content-Length') or 0)
+        if n > 64 * 1024 * 1024:  # as the helper: more than 64 MB, the connection closes without an answer
+            log(f'{self.path}: {n} bytes, closed')
+            self.close_connection = True
+            return
         raw = self.rfile.read(n) if n else b''
         try:
             code, res = handle(self.command, self.path.split('?')[0], self.headers, raw)

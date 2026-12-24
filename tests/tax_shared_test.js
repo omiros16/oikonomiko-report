@@ -5,7 +5,8 @@ const path = require('path'); const fs = require('fs'); const os = require('os')
 const L = require('./lib');
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'taxsh-')), SERVER = path.join(W, 'server');
 const ROOT = '\\\\SERVER\\d2\\Οικονομικό Report - κοινή βάση', DBDIR = path.join(SERVER, 'Οικονομικό Report - κοινή βάση');
-const text = (p, sel) => p.locator(sel).innerText().catch(() => '');
+// a missing element is an empty text (after 2 s: without a limit each one waits 30 s)
+const text = (p, sel) => p.locator(sel).innerText({ timeout: 2000 }).catch(() => '');
 const connect = async (p, h, first) => {
   await p.locator('.db-open').click();
   if (first) {

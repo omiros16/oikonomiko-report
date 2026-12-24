@@ -15,7 +15,9 @@ const until = async (fn, ms = 20000, step = 200) => { const t0 = Date.now(); for
 const sha = (f) => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const helpers = [];
 // a stand-in helper (one per PC); env: MOCK_TOKEN, MOCK_DBROOT, MOCK_VERSION; keep: the work folder is ready (settings)
+// PORT_ADD: added to every port, so that tests run at the same time (run_all.sh)
 async function helper(work, port, opts = {}) {
+  port += +(process.env.PORT_ADD || 0);
   opts.keep || fs.rmSync(work, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true });
   const env = { ...process.env, ...(opts.env || {}) };
   const h = spawn('python3', ['-I', path.join(__dirname, 'mock_helper.py'), work, String(port), '-', opts.server || path.join(work, 'server')], { stdio: 'ignore', env });

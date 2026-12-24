@@ -19,7 +19,8 @@ m = email.message_from_bytes(open(sys.argv[1], 'rb').read(), policy=email.policy
 for p in m.walk():
     if p.get_content_type() == 'application/pdf':
         print(pypdf.PdfReader(io.BytesIO(p.get_content())).pages[0].extract_text())`, f]).toString();
-const text = (p, sel) => p.locator(sel).innerText().catch(() => '');
+// a missing element is an empty text (after 2 s: without a limit each one waits 30 s)
+const text = (p, sel) => p.locator(sel).innerText({ timeout: 2000 }).catch(() => '');
 const taxBox = (p) => p.locator('label.tax-check button[role=checkbox]');
 async function upload(p, f, rx) {
   const before = await text(p, '.save-success');
