@@ -1,5 +1,5 @@
-// The bugs of V26 that V27 fixes, one case for each, with made-up clients (tests/fixes_fixtures.py). Every case fails on
-// V26: APP="app/Oikonomiko_Report V26.html" node tests/fixes_test.js
+// The bugs of V26 that V27 fixes and the bugs of V27 that V28 fixes (v28_…), one case for each, with made-up clients
+// (tests/fixes_fixtures.py). Every case fails on the version before: APP="$PWD/app/Oikonomiko_Report V26.html" node tests/fixes_test.js
 // The cases do not depend on each other (own browser context, own stand-in helpers): 4 run at the same time.
 // usage: node tests/fixes_test.js [case ...]        (no case: all)
 const path = require('path'); const fs = require('fs'); const os = require('os'); const { execFileSync } = require('child_process');
@@ -294,6 +294,40 @@ o.close()`, f, big]);
     await p.context().close();
     p = await L.openApp(b, null, { clock: '2029-03-10T10:00:00+02:00' }); const t = await batch(p, ['m_2029.html', 'm_2028.html']);
     L.check('17 «Μαζικές»: 28/02/2029 against 29/02/2028', /με σύγκριση με πέρυσι/.test(t), (t.match(/2029 ·[^\n]*|2029 - [^\n]*/) || [''])[0]);
+  },
+  // two PCs with «Email» open at the same time
+  async v28_templates(b) {
+    const { p: [A, B] } = await office(b, 'tpl', 47495, 2), asked = [];
+    for (const p of [A, B]) { p.on('dialog', (d) => asked.push(d.message())); }
+    const show = async (p) => { await p.locator('.mail-open').click(); await p.locator('.mail-tpl-bar').waitFor(); }, fld = (p, n) => p.locator('.mail-dialog').getByLabel(n, { exact: true }).first();
+    const names = (p) => p.locator('.mail-tpl-bar select option').allInnerTexts(), shut = (p) => p.getByRole('button', { name: 'Κλείσιμο' }).last().click();
+    const save = async (p) => { await p.getByRole('button', { name: 'Αποθήκευση προτύπων' }).click(); await L.until(async () => /αποθηκεύτηκαν/.test(await p.locator('.mail-dialog').innerText()), 15000); };
+    await show(A); await fld(A, 'Θέμα').fill('Πρώτο θέμα'); await save(A); await show(B); // B: what A saved
+    await A.getByRole('button', { name: 'Νέο πρότυπο' }).click(); await fld(A, 'Όνομα προτύπου').fill('Του Α'); await save(A);
+    await B.getByRole('button', { name: 'Νέο πρότυπο' }).click(); await fld(B, 'Όνομα προτύπου').fill('Του Β'); await save(B);
+    L.check('v28 a template of A and one of B, saved one after the other: both stay', (await names(B)).sort().join() === 'Οικονομική εικόνα,Του Α,Του Β', (await names(B)).join());
+    await shut(A); await A.locator('.mail-overlay').waitFor({ state: 'detached' }); await show(A); await fld(A, 'Πρότυπο').selectOption({ label: 'Οικονομική εικόνα' }).catch(() => {});
+    L.check('v28 … on the other PC too', (await names(A)).sort().join() === 'Οικονομική εικόνα,Του Α,Του Β', (await names(A)).join());
+    // A changes the first, B (window opened before) deletes its own: the change of A stays, the deleted one goes
+    await A.locator('.mail-tpl-bar select').selectOption({ label: 'Οικονομική εικόνα' }); await fld(A, 'Θέμα').fill('Θέμα του Α'); await save(A);
+    await B.locator('.mail-tpl-bar select').selectOption({ label: 'Του Β' }); await B.getByRole('button', { name: 'Διαγραφή προτύπου' }).click(); await save(B);
+    await B.locator('.mail-tpl-bar select').selectOption({ label: 'Οικονομική εικόνα' });
+    L.check('v28 the change of A stays, what B deleted is gone', (await fld(B, 'Θέμα').inputValue()) === 'Θέμα του Α' && (await names(B)).sort().join() === 'Οικονομική εικόνα,Του Α', (await names(B)).join() + ' · ' + (await fld(B, 'Θέμα').inputValue()));
+    // closed without saving
+    asked.length = 0; await shut(B); await B.locator('.mail-overlay').waitFor({ state: 'detached' }); L.check('v28 nothing changed: closes without a question', asked.length === 0);
+    await show(B); await fld(B, 'Θέμα').fill('Μισή αλλαγή'); await B.keyboard.press('Escape'); await B.waitForTimeout(400);
+    L.check('v28 a template changed and not saved: asked before it closes', asked.length === 1 && /πρότυπα/.test(asked[0]), asked[0] || '');
+  },
+  // a file that was not downloaded to its end; the words of the email after a year with a loss
+  async v28_words(b) {
+    const h = await L.helper(path.join(W, 'words'), 47498, PC), p = await L.openApp(b, h, { token: 't', clock: CLOCK });
+    for (const f of [['broken.pdf'], ['broken.xlsx'], ['a_2026.html', 'broken.pdf']]) {
+      await p.setInputFiles('input[aria-label="Επιλογή λογιστικού αρχείου"]', f.map(file)); await L.until(async () => (await text(p, '.notice')).includes(f[f.length - 1]), 8000);
+      L.check(`v28 ${f.join(' + ')}: said in Greek`, /δεν διαβάζεται· μάλλον είναι χαλασμένο/.test(await text(p, '.notice')), (await text(p, '.notice')).split('\n').pop());
+    }
+    await up(p, ['v_2026.html', 'v_2025.html'], /ΒΗΤΑ/); await gen(p); await p.locator('.report-mail').click(); await p.locator('.mail-dialog textarea').waitFor({ timeout: 10000 });
+    const t = (await p.locator('.mail-dialog textarea').inputValue()).replace(/\u00a0/g, ' ');
+    L.check('v28 the email: έναντι ζημιών', /σε κέρδη 15\.000,00 € φέτος, έναντι ζημιών 4\.000,00 € πέρυσι/.test(t), (t.match(/Συνολικά[^\n]*/) || [''])[0]);
   },
 };
 

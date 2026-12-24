@@ -12,7 +12,7 @@ run python3 -I tests/ps_check.py helper/OikonomikoHelper.ps1 helper/install.ps1 
 group 1000 shared_test.js &
 group 2000 tax_test.js tax_shared_test.js &
 group 3000 fixes_test.js &
-group 4000 mail_fill_test.js pdf_test.js template_clean_test.js batch_mail_test.js &
+group 4000 drop_test.js mail_fill_test.js pdf_test.js template_clean_test.js batch_mail_test.js &
 wait
 cat "$out"/[1-4]000.txt
 # tests/ui_same_test.js: only for a version that must not change the screens

@@ -14,7 +14,7 @@ is delivered, and the user is told plainly what was not tested.
   on 127.0.0.1:47321, sends email by Gmail SMTP (System.Net.Mail), puts drafts in Gmail by IMAP, and reads/writes
   the shared database folder on the server.
 - `scripts/`: `pack_helper.py` builds «Βοηθός Οικονομικό Report.zip» from `helper/`; `v25_patch.py` made V25 from V23,
-  `v26_patch.py` V26 from V25 and `v27_patch.py` V27 from V26 (exact replacements, each found once; new names must not exist yet); `through.js`
+  `v26_patch.py` V26 from V25, `v27_patch.py` V27 from V26 and `v28_patch.py` V28 from V27 (exact replacements, each found once; new names must not exist yet); `through.js`
   (names used but not declared), `dupdecl.js` (names declared twice: a second function declaration silently replaces
   the first, as `$mQSet` almost did in V25), `unused.js`.
 - `tests/`: made-up fixtures, a stand-in for the helper 8 (`mock_helper.py`) and Playwright tests, the application opened
@@ -36,6 +36,10 @@ A save in the shared database (V27): the browser's own lock (`$shSolo`, Web Lock
 helper's lock is kept in localStorage (`$SH_HELD`) and what the save changes in the copy in `meta/pending`, until the
 SERVER has it. Whoever gets the browser's lock and finds them left behind (`$shClean`) gives back the lock and undoes them.
 
+Files dropped on the page (V28): one listener for the window (`$useDrop`), not on the box; it also catches what is refused
+(a file being read, a window of the application open), because Chrome opens a dropped PDF in the place of the application.
+Email templates are merged when they are saved (`$mTplMerge`): several PCs may have «Email» open.
+
 ## Rules
 
 - **Never commit client data**: no client PDF/Excel/CSV, no `contacts.csv`, no database backups, no
@@ -44,9 +48,9 @@ SERVER has it. Whoever gets the browser's lock and finds them left behind (`$shC
   byte with `tests/pdf_hashes.json` (recorded from V23, with a fixed clock). Since V22 the report always fits on one
   page (automatic «Παρατηρήσεις» are left out first; if it still does not fit, the page is drawn slightly smaller);
   reports that fit are drawn exactly as before.
-- A new version gets the next number (V28, …) and an entry in `CHANGELOG.md`. V23 stays in `app/` as the reference of
+- A new version gets the next number (V29, …) and an entry in `CHANGELOG.md`. V23 stays in `app/` as the reference of
   `tests/ui_same_test.js`, V25 as the reference of `tests/tax_test.js` (the PDF without «Φορολογητέο αποτέλεσμα», the
-  database opened by the previous version), V26 for `tests/fixes_test.js` and `scripts/v27_patch.py`; other old versions can be removed once the new one is delivered.
+  database opened by the previous version), V26 for `tests/fixes_test.js` and `scripts/v27_patch.py`, V27 for `tests/drop_test.js` and `scripts/v28_patch.py`; other old versions can be removed once the new one is delivered.
 - The shared database is used by several PCs that may run different versions: a new field must be ignored safely
   by the older versions (e.g. a template keeps `body` as plain text next to `html`).
 

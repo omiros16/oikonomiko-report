@@ -17,7 +17,8 @@ bash tests/run_all.sh
 | `batch_mail_test.js` | «Μαζικές αναφορές» → emails through the queue, each with its own PDF; drafts |
 | `tax_test.js` | «Φορολογητέο αποτέλεσμα»: the loss from last year's whole year in the database, from this year's file, typed (kept, found with «Άνοιγμα»), different amounts stop, a business started in the year (one confirmation); the PDF; without it the PDF of V25 byte for byte; V25 opens the same database; «Μαζικές αναφορές» and their email |
 | `tax_shared_test.js` | two PCs on the shared database: the loss typed and the start confirmed on A are found on B |
-| `fixes_test.js` | one case for every bug of V26 that V27 fixes (`fixes_fixtures.py` makes its files); every case fails on V26 |
+| `fixes_test.js` | one case for every bug of V26 that V27 fixes and of V27 that V28 fixes (`v28_…`); `fixes_fixtures.py` makes its files; every case fails on the version before |
+| `drop_test.js` | 1, 2 or many files dropped anywhere on the page, with the browser's own drag events; what is refused; pictures dropped in a template; fails on V27 |
 | `ui_same_test.js` | the screens are the same as V23, pixel for pixel (a few pixels of corner smoothing allowed). Not in `run_all.sh` since V26 changes the report screen: run it for a version that must not change the screens |
 
 `mock_helper.py` stands in for `helper/OikonomikoHelper.ps1` (version 8) with the same API and rules: the application is
