@@ -1,0 +1,20 @@
+name: Report drag and drop
+on:
+  push:
+    branches: [v29-batch-reports]
+permissions:
+  contents: read
+jobs:
+  drop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/report-test" --ignore-scripts playwright@1.56.1
+      - name: Check browser file drops with fictional clients
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/report-test/node_modules"
+          export CHROME="$(which google-chrome)"
+          node tests/drop_test.js
