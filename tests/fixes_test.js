@@ -1,3 +1,9 @@
+const enableTax = async p => {
+  const box = p.locator('label.tax-check button[role=checkbox]');
+  await box.waitFor();
+  if (await box.getAttribute('aria-checked') !== 'true') await box.click();
+  await p.waitForTimeout(1200);
+};
 // The bugs of V26 that V27 fixes and the bugs of V27 that V28 fixes (v28_…), one case for each, with made-up clients
 // (tests/fixes_fixtures.py). Every case fails on the version before: APP="$PWD/app/Oikonomiko_Report V26.html" node tests/fixes_test.js
 // The cases do not depend on each other (own browser context, own stand-in helpers): 4 run at the same time.
@@ -15,13 +21,16 @@ async function up(p, files, rx, ms = 20000) {
   const before = await text(p, '.save-success');
   await p.setInputFiles('input[aria-label="Επιλογή λογιστικού αρχείου"]', [].concat(files).map(file));
   const ok = await L.until(async () => { if (await visible(p, '.db-replace')) await p.locator('.db-replace').click(); const t = await text(p, '.save-success'); return t !== before && rx.test(t); }, ms);
-  await p.waitForTimeout(900); return !!ok;
+  await p.waitForTimeout(900);
+  if (/e_2026_11m|z_2026_11m.*z_2025_full/.test(String(files))) await enableTax(p);
+  return !!ok;
 }
 const uploadOnly = async (p, f) => { await p.setInputFiles('input[aria-label="Επιλογή λογιστικού αρχείου"]', file(f)); await p.waitForSelector('.report-editor'); };
 const tab = async (p, rx) => { await p.getByRole('tab', { name: rx }).click(); await p.waitForTimeout(700); };
 const open = async (p, row) => { await p.locator('.record-library tbody tr', { hasText: row }).first().getByRole('button', { name: 'Άνοιγμα' }).click(); await p.waitForSelector('.report-editor'); await p.waitForTimeout(1200); };
 async function batch(p, files, ms = 60000) {
   await tab(p, /Βάση δεδομένων/);
+  await p.locator('.batch-tax select').selectOption('auto');
   await p.locator('.batch-reports input[type=file]').setInputFiles([].concat(files).map(file));
   await p.waitForTimeout(400);
   await L.until(async () => { if (await visible(p, '.db-replace')) await p.locator('.db-replace').click(); return (await p.locator('.batch-reports h3').count()) > 0; }, ms);
@@ -61,10 +70,10 @@ const CASES = {
   async loss_refreshed(b) {
     const p = await L.openApp(b, null, { clock: CLOCK });
     await up(p, 'e_2025_full.html', /2025/); await up(p, 'e_2025_11m.html', /2025/); await up(p, 'e_2026_11m.html', /2026/);
-    await tab(p, /Βάση/); await open(p, '30/11/2026');
+    await tab(p, /Βάση/); await open(p, '30/11/2026'); await enableTax(p);
     L.check('1 the loss first', /5\.000,00/.test(await text(p, '.tax-note')), await text(p, '.tax-note'));
     await batch(p, ['e_2025_full_fixed.html']);
-    await tab(p, /Βάση/); await open(p, '30/11/2026');
+    await tab(p, /Βάση/); await open(p, '30/11/2026'); await enableTax(p);
     L.check('1 last year replaced, «Άνοιγμα» again: the new loss', /3\.000,00.*21\.000,00/.test(await text(p, '.tax-note')), await text(p, '.tax-note'));
     await batch(p, ['e_2025_full.html', 'e_2025_11m_fixed.html']); await tab(p, /Αναφορά/); await p.waitForTimeout(500);
     L.check('1 replaced again, back to «Αναφορά» without «Άνοιγμα»: the new loss', /5\.000,00.*19\.000,00/.test(await text(p, '.tax-note')), await text(p, '.tax-note'));
@@ -77,7 +86,7 @@ const CASES = {
     await batch(p, ['e_2025_full.html', 'z_2025_full.html', 'z_2026_11m.html']); await tab(p, /Αναφορά/);
     await p.context().route('http://127.0.0.1:47321/db/lock', async (r) => { await new Promise((z) => setTimeout(z, 7000)); await r.continue({ url: r.request().url().replace('47321', String(h.port)) }).catch(() => {}); });
     await uploadOnly(p, 'e_2026_11m.html');
-    await tab(p, /Βάση/); await p.locator('.client-picker select').selectOption({ label: 'ΔΟΚΙΜΗ ΖΗΤΑ ΑΕ · 900000006' }); await p.waitForTimeout(700); await open(p, '30/11/2026');
+    await tab(p, /Βάση/); await p.locator('.client-picker select').selectOption({ label: 'ΔΟΚΙΜΗ ΖΗΤΑ ΑΕ · 900000006' }); await p.waitForTimeout(700); await open(p, '30/11/2026'); await enableTax(p);
     await L.until(async () => (await store(p, 'records', 'oikonomiko-report-shared-cache-v1')).filter((r) => r.$path).length === 4, 20000); await p.waitForTimeout(1500);
     const n = await text(p, '.tax-note');
     L.check('2 the save of another client ended: this report keeps its own loss (0)', /έτους: 0,00.*20\.000,00/.test(n), n);
@@ -85,7 +94,7 @@ const CASES = {
     await tab(p, /Βάση/); L.check('2 the client saved late is in the list', (await clientsOf(p)).some((x) => /ΕΨΙΛΟΝ/.test(x)));
     // a save that fails after another report was opened is still said
     let on = true; await p.context().route('http://127.0.0.1:47321/db/lock', async (r) => { if (!on) return r.fallback(); await new Promise((z) => setTimeout(z, 3000)); on = false; await r.fulfill({ status: 500, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: '{"ok":false,"code":"error","error":"δοκιμή: ο δίσκος γέμισε"}' }); });
-    await tab(p, /Αναφορά/); await uploadOnly(p, 'a_2026.html'); await tab(p, /Βάση/); await open(p, '30/11/2026'); await p.waitForTimeout(4000);
+    await tab(p, /Αναφορά/); await uploadOnly(p, 'a_2026.html'); await tab(p, /Βάση/); await open(p, '30/11/2026'); await enableTax(p); await p.waitForTimeout(4000);
     L.check('2 … a save that failed meanwhile is said', /a_2026\.html: .*ο δίσκος γέμισε/.test(await text(p, '.final-panel .inline-error')), await text(p, '.final-panel .inline-error'));
   },
   // last year's record corrected by hand
@@ -235,11 +244,11 @@ o.close()`, f, big]);
     await up(p, 'e_2025_full.html', /2025/); await up(p, 'e_2026_11m_4000.html', /2026/);
     L.check('10 different amounts stop the report', /διαφορετικές ζημιές/.test(await text(p, '.validation')));
     await p.getByLabel('Ζημιές προηγούμενου έτους').fill('4000'); await p.waitForTimeout(300); await gen(p); await p.waitForTimeout(900);
-    await p.reload(); await p.waitForSelector('main.simple-app'); await tab(p, /Βάση/); await open(p, '30/11/2026');
+    await p.reload(); await p.waitForSelector('main.simple-app'); await tab(p, /Βάση/); await open(p, '30/11/2026'); await enableTax(p);
     L.check('10 typed once: not asked again', !(await text(p, '.validation')) && /4\.000,00.*20\.000,00/.test(await text(p, '.tax-note')), await text(p, '.tax-note'));
     let t = await batch(p, ['e_2026_11m_4000.html']); L.check('10 … «Μαζικές» makes the report', /ζημιές προηγούμενου έτους 4\.000,00/.test(t));
     // another amount appears later: asked again
-    t = await batch(p, ['e_2025_full_fixed.html']); await tab(p, /Βάση/); await open(p, '30/11/2026');
+    t = await batch(p, ['e_2025_full_fixed.html']); await tab(p, /Βάση/); await open(p, '30/11/2026'); await enableTax(p);
     L.check('10 … a new amount in the database: asked again', /διαφορετικές ζημιές.*3\.000,00/.test(await text(p, '.validation')), (await text(p, '.validation')).slice(0, 160));
   },
   // name, ΑΦΜ or period changed on the screen

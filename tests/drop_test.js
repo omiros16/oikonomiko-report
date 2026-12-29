@@ -43,6 +43,8 @@ const CASES = {
     await p.context().close();
     p = await open(b); await p.drag(MANY, 680, 800);
     L.check('4 files below the box: «Μαζικές αναφορές»', !!(await batch(p)), await text(p, '.batch-reports h3'));
+    L.check('Three actions after drop, tax off', (await p.locator('.batch-tax select').inputValue()) === 'no'
+      && await p.locator('.batch-zip').isVisible() && await p.locator('.batch-drafts').isVisible() && await p.locator('.batch-mail').isVisible());
     // the application shows «Βάση δεδομένων» now: the next ones are dropped there
     await p.drag(['e_2026_11m.html'], 680, 300);
     L.check('… then 1 file on «Βάση δεδομένων»: read in «Αναφορά»', !!(await saved(p, /01\/01\/2026–30\/11\/2026/)), await text(p, '.save-success'));

@@ -35,7 +35,8 @@ const files = (h, d) => (fs.existsSync(path.join(h.work, d)) ? fs.readdirSync(pa
   L.check('the text of each email has its client', ms.every(m => /ΔΟΚΙΜΗ (ΑΛΦΑ|ΒΗΤΑ)/.test(m.subject) && !/\{[^}]+\}/.test(m.text + m.subject)));
   await p.getByRole('button', { name: 'Κλείσιμο' }).first().click();
   // «Προσθήκη στο πρόχειρο»: the same through the queue, into the Drafts
-  await p.locator('.batch-mail').click(); await p.locator('.mail-rows > li').first().waitFor(); await p.waitForTimeout(500);
+  await p.locator('.batch-drafts').click(); await p.locator('.mail-rows > li').first().waitFor(); await p.waitForTimeout(500);
+  L.check('No send action in drafts', await p.locator('.mail-dialog .mail-send').count() === 0);
   for (let i = 0; i < n; i++) { const cb = p.locator('.mail-rows > li').nth(i).locator('button[role=checkbox]'); (await cb.getAttribute('aria-checked')) !== 'true' && (await cb.click()); }
   await p.locator('.mail-draft-all').click();
   const dr = await L.until(async () => files(h, 'drafts').length === 2 && files(h, 'drafts'), 60000);
