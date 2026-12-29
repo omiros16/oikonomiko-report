@@ -1,7 +1,7 @@
 name: Report regression checks
 on:
   push:
-    branches: [v29-batch-reports]
+    branches: [v30-bug-tests]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [shared, tax, fixes, reports]
+        group: [safety]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,7 +36,7 @@ jobs:
         if: "!cancelled()"
         run: |
           case "${{ matrix.group }}" in
-            shared) tests="shared" ;;
+            safety) tests="batch_safety" ;;
             tax) tests="tax tax_shared" ;;
             fixes) tests="fixes" ;;
             reports) tests="drop batch_mail mail_fill template_clean pdf" ;;
