@@ -26,6 +26,27 @@ const batch = (p) => L.until(async () => /3 αναφορές/.test(await text(p,
 const MANY = ['a_2026.html', 'a_2025.html', 'z_2026_11m.html', 'l_dash.html'];
 
 const CASES = {
+  async batch_target(b) {
+    const p = await open(b);
+    await p.getByRole('tab', {name:/Βάση/}).click();
+    await p.locator('.batch-tax select').selectOption('auto');
+    await p.drag(MANY,5,8);
+    await L.until(async()=>await text(p,'.batch-reports h3'),15000);
+    L.check('Database drop preserves explicit tax option', await p.locator('.batch-tax select').inputValue()==='auto' && /2 αναφορές/.test(await text(p,'.batch-reports h3')),await text(p,'.batch-reports h3'));
+    await p.context().close();
+  },
+  async small_batch(b) {
+    const p = await open(b);
+    await p.getByRole('tab',{name:/Βάση/}).click();
+    for(const n of [1,2]) {
+      await p.locator('.batch-run').scrollIntoViewIfNeeded({timeout:3000});
+      await p.drag(MANY.slice(0,n),...await mid(p,'.batch-run'));
+      const ok = await L.until(async()=> (await text(p,'.batch-reports h3')).startsWith(n+' αρχεία · 1 αναφορά') && await p.locator('.batch-zip').isVisible(),7000);
+      L.check(n+' files dropped onto batch panel use the same flow as file selection',!!ok,await text(p,'.batch-reports h3'));
+      if (!ok) break;
+    }
+    await p.context().close();
+  },
   async hundred_pdfs(b) {
     const printer = await b.newPage();
     const files = [];
