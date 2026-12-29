@@ -1,3 +1,9 @@
+const enableTax = async p => {
+  const box = p.locator('label.tax-check button[role=checkbox]');
+  await box.waitFor();
+  if (await box.getAttribute('aria-checked') !== 'true') await box.click();
+  await p.waitForTimeout(1200);
+};
 // «Φορολογητέο αποτέλεσμα» (V26) on two PCs with one shared database (each PC with its helper, the application opened
 // as a file): the loss typed on A and the start of a business confirmed on A are found on B, for the same client.
 // usage: node tests/tax_shared_test.js
@@ -25,6 +31,7 @@ async function upload(p, f, rx) {
   await p.setInputFiles('input[aria-label="Επιλογή λογιστικού αρχείου"]', [path.join(L.FIX, f)]);
   const ok = await L.until(async () => { const t = await text(p, '.save-success'); return t !== before && rx.test(t); }, 30000);
   await p.waitForTimeout(1500);
+  if (f.includes("_11m")) await enableTax(p);
   return !!ok;
 }
 async function make(p) {

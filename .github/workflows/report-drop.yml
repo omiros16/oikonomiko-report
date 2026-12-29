@@ -1,0 +1,50 @@
+name: Report regression checks
+on:
+  push:
+    branches: [v30-bug-tests]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [shared, tax, fixes, reports, safety]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up isolated test environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install pypdf==6.5.0
+          npm install --prefix "$RUNNER_TEMP/report-test" --ignore-scripts playwright@1.56.1 espree@10.4.0 eslint-scope@8.4.0
+          echo "NODE_PATH=$RUNNER_TEMP/report-test/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME=$(which google-chrome)" >> "$GITHUB_ENV"
+          python3 -I tests/fixtures/make_fixtures.py
+      - name: Check reproducibility and helper syntax
+        if: matrix.group == 'reports'
+        run: |
+          node scripts/v31_patch.js
+          node scripts/through.js "app/Oikonomiko_Report V30.html" "app/Oikonomiko_Report V31.html"
+          node scripts/dupdecl.js "app/Oikonomiko_Report V30.html" "app/Oikonomiko_Report V31.html"
+          python3 -I tests/ps_check.py helper/*.ps1
+      - name: Run browser tests with fictional clients and mock email
+        if: "!cancelled()"
+        run: |
+          case "${{ matrix.group }}" in
+            safety) tests="batch_safety" ;;
+            shared) tests="shared" ;;
+            tax) tests="tax tax_shared" ;;
+            fixes) tests="fixes" ;;
+            reports) tests="drop batch_mail mail_fill template_clean pdf" ;;
+          esac
+          result=0
+          for name in $tests; do
+            echo "== $name"
+            node "tests/${name}_test.js" || result=1
+          done
+          exit "$result"

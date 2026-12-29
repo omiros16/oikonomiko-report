@@ -1,3 +1,9 @@
+const enableTax = async p => {
+  const box = p.locator('label.tax-check button[role=checkbox]');
+  await box.waitFor();
+  if (await box.getAttribute('aria-checked') !== 'true') await box.click();
+  await p.waitForTimeout(1200);
+};
 // «Φορολογητέο αποτέλεσμα» (V26), with made-up clients (tests/fixtures/9000000{05..08}_*):
 //  - last year's whole year in the database gives the loss (its taxable result, when negative); the PDF shows the card
 //    and the row «Ζημιές προηγούμενου έτους», on one page; without the checkbox the PDF is the one of V25
@@ -57,7 +63,8 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
   L.check('a whole year from 01/01: the checkbox is there, not checked', await upload(p, '900000005_2025_full.html', /01\/01\/2025–31\/12\/2025/)
     && (await taxBox(p).count()) === 1 && (await taxBox(p).getAttribute('aria-checked')) === 'false');
   await upload(p, '900000005_2026_11m.html', /ΕΨΙΛΟΝ.*01\/01\/2026–30\/11\/2026/);
-  L.check('11 months: checked by itself', (await taxBox(p).getAttribute('aria-checked')) === 'true');
+  L.check('11 months: off by default', (await taxBox(p).getAttribute('aria-checked')) === 'false');
+  await enableTax(p);
   let note = await text(p, '.tax-note');
   L.check('the loss from last year\'s whole year in the database', /5\.000,00\s€/.test(note) && /περσινό 12μηνο/.test(note) && /Φορολογητέο αποτέλεσμα: 19\.000,00\s€/.test(note), note);
   let pdf = pdfText(await report(p, 'e_tax'));
@@ -75,6 +82,7 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
 
   // 2) this year's file says 4.000,00, the database 5.000,00: no report until the right one is typed; kept for the client
   await upload(p, '900000005_2026_11m_4000.html', /Κρατήθηκε η εγγραφή της βάσης/);
+  await enableTax(p);
   let needs = await text(p, '.validation');
   L.check('different losses: the report waits', /διαφορετικές ζημιές προηγούμενου έτους/.test(needs) && /5\.000,00/.test(needs) && /4\.000,00/.test(needs)
     && await p.locator('label.confirm button[role=checkbox]').isDisabled(), needs);
@@ -88,6 +96,7 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
 
   // 3) nothing anywhere: typed by hand (0), kept, found again with «Άνοιγμα»
   await upload(p, '900000006_2026_11m.html', /ΖΗΤΑ/);
+  await enableTax(p);
   needs = await text(p, '.validation');
   L.check('nothing found: the report waits for the amount', /δεν βρέθηκαν με σιγουριά/.test(needs) && await p.getByLabel('Ζημιές προηγούμενου έτους').isVisible(), needs);
   await p.getByLabel('Ζημιές προηγούμενου έτους').fill('0'); await p.waitForTimeout(400);
@@ -96,6 +105,7 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
   await L.until(async () => (await storedLoss(p, '900000006'))?.loss?.['2026'] === 0, 10000);
   await p.getByRole('tab', { name: /Βάση δεδομένων/ }).click(); await p.locator('.record-library tbody tr').first().waitFor();
   await p.locator('.record-library tbody tr', { hasText: '2026' }).getByRole('button', { name: 'Άνοιγμα' }).click(); await p.waitForSelector('.report-editor'); await p.waitForTimeout(1200);
+  await enableTax(p);
   note = await text(p, '.tax-note');
   L.check('«Άνοιγμα»: the amount typed before is found', /0,00\s€/.test(note) && /όπως γράφτηκε πριν/.test(note) && !(await text(p, '.validation')), note);
 
@@ -103,6 +113,7 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
   await upload(p, '900000007_2025_start.html', /ΗΤΑ.*05\/06\/2025–31\/12\/2025/);
   L.check('a period not from 01/01: no checkbox', (await taxBox(p).count()) === 0);
   await upload(p, '900000007_2026_11m.html', /ΗΤΑ.*01\/01\/2026–30\/11\/2026/);
+  await enableTax(p);
   needs = await text(p, '.validation');
   L.check('last year\'s record from 05/06: asked once', /χρειάζεται επιβεβαίωση/.test(needs) && await p.locator('.tax-confirm').isVisible(), needs);
   await p.locator('.tax-confirm').click(); await L.until(async () => /2\.000,00\s€/.test(await text(p, '.tax-note')), 10000);
@@ -111,6 +122,7 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
 
   // 5) only this year's file has the loss
   await upload(p, '900000008_2026_11m.html', /ΘΗΤΑ/);
+  await enableTax(p);
   note = await text(p, '.tax-note');
   L.check('the loss of this year\'s file', /1\.500,00\s€/.test(note) && /φετινό λογιστικό αποτέλεσμα/.test(note) && /8\.500,00\s€/.test(note), note);
 
@@ -127,7 +139,8 @@ const storedLoss = (p, taxId) => p.evaluate((t) => new Promise((res) => {
   const h = await L.helper(path.join(W, 'h'), 47321, { env: { MOCK_TOKEN: 'tt' } }), dialogs = [];
   const q = await L.openApp(b, h, { token: 'tt', clock: CLOCK, dialogs });
   await q.getByRole('tab', { name: /Βάση δεδομένων/ }).click();
-  L.check('«Μαζικές αναφορές»: only the 11-month reports by default', (await q.locator('.batch-tax select').inputValue()) === 'auto');
+  L.check('Batch: tax off by default', (await q.locator('.batch-tax select').inputValue()) === 'no');
+  await q.locator('.batch-tax select').selectOption('auto');
   await q.locator('.batch-reports input[type=file]').setInputFiles(['900000005_2025_full.html', '900000005_2026_11m.html', '900000006_2026_11m.html'].map((f) => path.join(L.FIX, f)));
   await q.locator('.batch-reports h3').first().waitFor({ timeout: 120000 }); await q.waitForTimeout(800);
   const all = await text(q, '.batch-reports');
