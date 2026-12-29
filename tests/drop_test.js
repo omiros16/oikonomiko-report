@@ -41,7 +41,7 @@ const CASES = {
     for(const n of [1,2]) {
       await p.locator('.batch-run').scrollIntoViewIfNeeded({timeout:3000});
       await p.drag(MANY.slice(0,n),...await mid(p,'.batch-run'));
-      const ok = await L.until(async()=> (await text(p,'.batch-reports h3')).startsWith(n+' αρχεία · 1 αναφορά') && await p.locator('.batch-zip').isVisible(),7000);
+      const ok = await L.until(async()=> (await text(p,'.batch-reports h3')).startsWith(n+(n===1?' αρχείο':' αρχεία')+' · 1 αναφορά') && await p.locator('.batch-zip').isVisible(),7000);
       L.check(n+' files dropped onto batch panel use the same flow as file selection',!!ok,await text(p,'.batch-reports h3'));
       if (!ok) break;
     }
@@ -92,7 +92,7 @@ const CASES = {
     L.check('Three actions after drop, tax off', (await p.locator('.batch-tax select').inputValue()) === 'no'
       && await p.locator('.batch-zip').isVisible() && await p.locator('.batch-drafts').isVisible() && await p.locator('.batch-mail').isVisible());
     // the application shows «Βάση δεδομένων» now: the next ones are dropped there
-    await p.drag(['e_2026_11m.html'], 680, 300);
+    await p.drag(['e_2026_11m.html'], 5, 8);
     L.check('… then 1 file on «Βάση δεδομένων»: read in «Αναφορά»', !!(await saved(p, /01\/01\/2026–30\/11\/2026/)), await text(p, '.save-success'));
     await p.context().close();
     p = await open(b); await p.getByRole('tab', { name: /Βάση/ }).click(); await p.waitForTimeout(400); await p.drag(MANY, 680, 500);
