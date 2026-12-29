@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [safety]
+        group: [shared, tax, fixes, reports, safety]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,15 +28,16 @@ jobs:
       - name: Check reproducibility and helper syntax
         if: matrix.group == 'reports'
         run: |
-          node scripts/v30_patch.js
-          node scripts/through.js "app/Oikonomiko_Report V29.html" "app/Oikonomiko_Report V30.html"
-          node scripts/dupdecl.js "app/Oikonomiko_Report V29.html" "app/Oikonomiko_Report V30.html"
+          node scripts/v31_patch.js
+          node scripts/through.js "app/Oikonomiko_Report V30.html" "app/Oikonomiko_Report V31.html"
+          node scripts/dupdecl.js "app/Oikonomiko_Report V30.html" "app/Oikonomiko_Report V31.html"
           python3 -I tests/ps_check.py helper/*.ps1
       - name: Run browser tests with fictional clients and mock email
         if: "!cancelled()"
         run: |
           case "${{ matrix.group }}" in
             safety) tests="batch_safety" ;;
+            shared) tests="shared" ;;
             tax) tests="tax tax_shared" ;;
             fixes) tests="fixes" ;;
             reports) tests="drop batch_mail mail_fill template_clean pdf" ;;
