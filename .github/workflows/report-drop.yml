@@ -1,20 +1,49 @@
-name: Report drag and drop
+name: Report regression checks
 on:
   push:
     branches: [v29-batch-reports]
 permissions:
   contents: read
 jobs:
-  drop:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [shared, tax, fixes, reports]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: npm install --prefix "$RUNNER_TEMP/report-test" --ignore-scripts playwright@1.56.1
-      - name: Check browser file drops with fictional clients
+      - name: Set up isolated test environment
         run: |
-          export NODE_PATH="$RUNNER_TEMP/report-test/node_modules"
-          export CHROME="$(which google-chrome)"
-          node tests/drop_test.js
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install pypdf==6.5.0
+          npm install --prefix "$RUNNER_TEMP/report-test" --ignore-scripts playwright@1.56.1 espree@10.4.0 eslint-scope@8.4.0
+          echo "NODE_PATH=$RUNNER_TEMP/report-test/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME=$(which google-chrome)" >> "$GITHUB_ENV"
+          python3 -I tests/fixtures/make_fixtures.py
+      - name: Check reproducibility and helper syntax
+        if: matrix.group == 'reports'
+        run: |
+          node scripts/v30_patch.js
+          node scripts/through.js "app/Oikonomiko_Report V29.html" "app/Oikonomiko_Report V30.html"
+          node scripts/dupdecl.js "app/Oikonomiko_Report V29.html" "app/Oikonomiko_Report V30.html"
+          python3 -I tests/ps_check.py helper/*.ps1
+      - name: Run browser tests with fictional clients and mock email
+        if: "!cancelled()"
+        run: |
+          case "${{ matrix.group }}" in
+            shared) tests="shared" ;;
+            tax) tests="tax tax_shared" ;;
+            fixes) tests="fixes" ;;
+            reports) tests="drop batch_mail mail_fill template_clean pdf" ;;
+          esac
+          result=0
+          for name in $tests; do
+            echo "== $name"
+            node "tests/${name}_test.js" || result=1
+          done
+          exit "$result"
